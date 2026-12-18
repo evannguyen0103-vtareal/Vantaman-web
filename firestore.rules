@@ -1,0 +1,99 @@
+rules_version = '3';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ================================================================
+    // HÀM KIỂM TRA QUẢN TRỊ VIÊN — VẠN TAM AN BẤT ĐỘNG SẢN
+    // UID chính thức đã được xác minh: Y6VWZCPnpeUpD57SEwXhzz2obYX2
+    // Tài khoản: trumbds102@gmail.com
+    // Cập nhật lần cuối: 2026-11-27
+    // ================================================================
+
+    function isAdmin() {
+      // Chỉ cấp quyền Quản trị viên duy nhất theo UID chính thức đã xác minh.
+      // Tài khoản: trumbds102@gmail.com — UID: Y6VWZCPnpeUpD57SEwXhzz2obYX2
+      // UID là cố định vĩnh viễn, không thể giả mạo dù đổi email hay mật khẩu.
+      return request.auth != null
+        && request.auth.uid == 'Y6VWZCPnpeUpD57SEwXhzz2obYX2';
+    }
+
+    // ================================================================
+    // COLLECTION: vta_articles — Module CMS Tin tức & Cẩm nang BĐS
+    // ================================================================
+    match /vta_articles/{articleId} {
+
+      // ĐỌC:
+      //  • Khách vãng lai (chưa đăng nhập): Chỉ đọc bài có status == 'xuat_ban'
+      //  • Thành viên đã đăng nhập:         Chỉ đọc bài có status == 'xuat_ban'
+      //  • Quản trị viên:                   Đọc toàn bộ (kể cả 'ban_nhap' và 'da_an')
+      //
+      // LƯU Ý: query phía client dành cho khách thường phải thêm
+      //   .where('status', '==', 'xuat_ban')  — đã fix trong script.js
+      allow read: if resource.data.status == 'xuat_ban' || isAdmin();
+
+      // TẠO MỚI: Chỉ Quản trị viên — bắt buộc có các trường bắt buộc
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasAll(['title', 'status', 'category', 'createdAt'])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.status in ['xuat_ban', 'ban_nhap', 'da_an'];
+
+      // SỬA ĐỔI: Chỉ Quản trị viên — bắt buộc giữ nguyên các trường cốt lõi
+      allow update: if isAdmin()
+        && request.resource.data.keys().hasAll(['title', 'status', 'category'])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.status in ['xuat_ban', 'ban_nhap', 'da_an'];
+
+      // XÓA: Chỉ Quản trị viên
+      allow delete: if isAdmin();
+    }
+
+    // ================================================================
+    // COLLECTION: properties — Kho Sản Phẩm Bất Động Sản (Công khai)
+    // ================================================================
+    match /properties/{propertyId} {
+      // Toàn bộ khách & thành viên được xem thông tin BĐS công khai
+      // (KHÔNG chứa SĐT/tên chủ đất — dữ liệu nhạy cảm lưu ở collection property_owners)
+      allow read: if true;
+
+      // Chỉ Quản trị viên được tạo, chỉnh sửa, xóa sản phẩm BĐS trên Firestore
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasAll(['title', 'type', 'areaZone', 'priceBillion', 'status'])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.status in ['dang-ban', 'da-coc', 'da-ban'];
+
+      allow delete: if isAdmin();
+    }
+
+    // ================================================================
+    // COLLECTION: property_owners — Thông Tin Chủ Đất (Bảo mật tuyệt đối)
+    // ================================================================
+    match /property_owners/{propertyId} {
+      // CHỈ Quản trị viên (UID Y6VWZCPnpeUpD57SEwXhzz2obYX2) được đọc & ghi
+      // Khách thường & nhân viên tuyệt đối không thể truy cập
+      allow read, write: if isAdmin();
+    }
+
+    // ================================================================
+    // COLLECTION: settings — Cấu hình hệ thống (VD: deleted_samples)
+    // ================================================================
+    match /settings/{docId} {
+      // Mọi người đọc để ẩn các BĐS mẫu đã bị Admin xóa vĩnh viễn
+      allow read: if true;
+      // Chỉ Quản trị viên được cập nhật danh sách xóa mẫu / cấu hình
+      allow write: if isAdmin();
+    }
+
+    // ================================================================
+    // TỪ CHỐI TẤT CẢ CÁC COLLECTION KHÁC
+    // ================================================================
+    // Hệ thống CRM / thành viên dùng localStorage → không có Firestore collection nào khác
+    // Rule này đảm bảo không ai truy cập collection ngoài vta_articles
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+  }
+}
