@@ -668,4 +668,26 @@
 .news-card:hover {
   transform: translateY(-4px);
   box-shadow: 0 12px 28px -6px rgba(10, 25, 47, 0.15), 0 0 15px rgba(212, 175, 55, 0.15);
+}/* Sửa menu header nằm gọn 1 hàng, không xuống dòng */
+header a,
+header button,
+nav a,
+nav button {
+  white-space: nowrap !important;
+}
+
+header nav {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+
+/* Giảm nhẹ khoảng cách trên màn hình laptop ~1366-1440px */
+@media (max-width: 1440px) {
+  header nav {
+    gap: 8px;
+    font-size: 12.5px;
+  }
 }
